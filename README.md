@@ -4,7 +4,7 @@ Computer Architecture project: a C budget planner with x86-64 assembly mapping a
 
 ## Submission files
 
-- [C and assembly mapping](C_to_Assembly_Mapping.pdf) — three pages, one for each function; matching colors and small boxes connect C constructs to assembly instructions.
+- [C and assembly mapping](C_to_Assembly_Mapping_Circles.pdf) — three pages, one for each function; small matching colored circles connect C statements to assembly instructions.
 - [Optimization build at -Og](main_Og.s) — whole program compiled with `gcc -Og -S budget_planner.c -o main_Og.s`.
 - [Optimization build at -O2](main_O2.s) — whole program compiled with `gcc -O2 -S budget_planner.c -o main_O2.s`.
 - [Base assembly](budget_planner.s) — generated with `gcc -S -masm=intel -O0 -fno-asynchronous-unwind-tables budget_planner.c -o budget_planner.s`.

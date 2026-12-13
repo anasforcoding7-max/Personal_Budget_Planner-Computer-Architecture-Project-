@@ -2,13 +2,12 @@
 from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Ellipse
 
 CFILE=Path('budget_planner.c').read_text(encoding='utf-8').splitlines()
 AFILE=Path('budget_planner.s').read_text(encoding='utf-8').splitlines()
-OUT='C_to_Assembly_Mapping.pdf'
+OUT='C_to_Assembly_Mapping_Circles.pdf'
 COLORS=['#2878A8','#23877B','#C1832E','#795AA5','#B75D53','#648B42','#386A92','#A45C86','#77813C','#58616B','#3D7B70','#9A7135','#5C6E9C']
-PALES=['#E7F0F6','#E6F2EF','#F7F0E5','#EEEAF4','#F6ECEA','#EDF2E8','#E8EFF3','#F3EAF0','#F1F2E6','#ECEEF0','#E7F1EF','#F4EEE3','#EAEDF4']
 INK='#202A32'; MUTED='#58636C'; NAVY='#263C4C'
 plt.rcParams.update({'font.family':'DejaVu Sans','pdf.fonttype':42})
 
@@ -45,32 +44,34 @@ def paint(pdf,title,subtitle,crows,arows,cgroups,agroups):
     ax.text(.035,.923,subtitle,fontsize=8.7,color=MUTED,va='center')
     ax.plot([.035,.965],[.89,.89],color='#B9C4CB',lw=.8)
     ax.text(.04,.865,'C SOURCE',fontsize=8,color=NAVY,weight='bold')
-    ax.text(.365,.865,'x86-64 ASSEMBLY  |  budget_planner.s',fontsize=8,color=NAVY,weight='bold')
+    ax.text(.40,.865,'x86-64 ASSEMBLY  |  budget_planner.s',fontsize=8,color=NAVY,weight='bold')
     # Left C listing, compact and in source order.
-    cx,cy,cw,ch=.04,.08,.30,.765
-    ax.add_patch(Rectangle((cx,cy),cw,ch,fill=False,edgecolor='#B9C4CB',lw=.65))
-    cstep=(ch-.018)/max(1,len(crows)); cfont=min(7.6,max(5.2,cstep*540*.68))
+    cx,cy,cw,ch=.04,.08,.34,.765
+    cfont=min(6.4, max(5.4, (ch*540/max(1,len(crows)))/1.22))
+    cstep=cfont*1.18/540
+    ctop=cy+ch-.012
     for j,(lineno,text) in enumerate(crows):
-        y=cy+ch-.012-(j+1)*cstep; g=cgroups.get(lineno)
+        y=ctop-(j+1)*cstep; g=cgroups.get(lineno)
         if g is not None:
-            col=COLORS[g%len(COLORS)]; fill=PALES[g%len(PALES)]
-            ax.add_patch(Rectangle((cx+.004,y-cstep*.07),cw-.008,cstep*.88,facecolor=fill,edgecolor=col,lw=.65))
-            ax.text(cx+.009,y,chr(65+g),fontsize=5.7,color=col,weight='bold',va='top')
-        ax.text(cx+(.026 if g is not None else .009),y,f'{lineno:03} {text}',fontsize=cfont,
+            col=COLORS[g%len(COLORS)]
+            cy0=y-cstep*.43
+            ax.add_patch(Ellipse((cx+.014,cy0),width=.018*7.5/13.333,height=.018,facecolor='white',edgecolor=col,lw=1.0))
+            ax.text(cx+.014,cy0,chr(65+g),fontsize=4.4,color=col,weight='bold',ha='center',va='center')
+        ax.text(cx+(.029 if g is not None else .009),y,f'{lineno:03} {text}',fontsize=cfont,
                 family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
     # Assembly uses two narrow columns when needed; chronological order continues at column 2.
-    axw=.61; axx=.365; ay=.08; ah=.765
+    axw=.565; axx=.40; ay=.08; ah=.765
     two=len(arows)>62; cols=[arows[:(len(arows)+1)//2],arows[(len(arows)+1)//2:]] if two else [arows]
     colw=(axw-.012)/len(cols)
     for ci,lines in enumerate(cols):
-        x=axx+ci*(colw+.012); step=(ah-.018)/max(1,len(lines)); font=min(7.5,max(5.0,step*540*.65))
+        x=axx+ci*(colw+.012); font=min(7.0,max(5.0,(ah*540/max(1,len(lines)))/1.18)); step=font*1.15/540
         for j,text in enumerate(lines):
             idx=j+(len(cols[0]) if ci==1 else 0); y=ay+ah-.012-(j+1)*step; g=agroups.get(idx)
             if g is not None:
-                col=COLORS[g%len(COLORS)]; fill=PALES[g%len(PALES)]
-                ax.add_patch(Rectangle((x+.003,y-step*.07),colw-.006,step*.88,facecolor=fill,edgecolor=col,lw=.58))
-                ax.text(x+.006,y,chr(65+g),fontsize=5.2,color=col,weight='bold',va='top')
-            ax.text(x+(.020 if g is not None else .006),y,text,fontsize=font,family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
+                col=COLORS[g%len(COLORS)]; cy0=y-step*.43
+                ax.add_patch(Ellipse((x+.012,cy0),width=.015*7.5/13.333,height=.015,facecolor='white',edgecolor=col,lw=.9))
+                ax.text(x+.012,cy0,chr(65+g),fontsize=4.0,color=col,weight='bold',ha='center',va='center')
+            ax.text(x+(.025 if g is not None else .005),y,text,fontsize=font,family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
     ax.text(.04,.038,'Matching letters and colors connect a C idea to its assembly work. A C statement can map to several instructions.',fontsize=7.7,color=MUTED)
     pdf.savefig(fig); plt.close(fig)
 
