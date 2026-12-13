@@ -1,29 +1,28 @@
 	.file	"budget_planner.c"
-	.intel_syntax noprefix
 	.text
 	.globl	calcTotal
 	.def	calcTotal;	.scl	2;	.type	32;	.endef
 calcTotal:
-	push	rbp
-	mov	rbp, rsp
-	sub	rsp, 16
-	mov	QWORD PTR 16[rbp], rcx
-	mov	DWORD PTR -4[rbp], 0
-	mov	DWORD PTR -8[rbp], 0
+	pushq	%rbp
+	movq	%rsp, %rbp
+	subq	$16, %rsp
+	movq	%rcx, 16(%rbp)
+	movl	$0, -4(%rbp)
+	movl	$0, -8(%rbp)
 	jmp	.L2
 .L3:
-	mov	eax, DWORD PTR -8[rbp]
-	cdqe
-	lea	rdx, 0[0+rax*4]
-	mov	rax, QWORD PTR 16[rbp]
-	add	rax, rdx
-	mov	eax, DWORD PTR [rax]
-	add	DWORD PTR -4[rbp], eax
-	add	DWORD PTR -8[rbp], 1
+	movl	-8(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rdx
+	movq	16(%rbp), %rax
+	addq	%rdx, %rax
+	movl	(%rax), %eax
+	addl	%eax, -4(%rbp)
+	addl	$1, -8(%rbp)
 .L2:
-	cmp	DWORD PTR -8[rbp], 2
+	cmpl	$2, -8(%rbp)
 	jle	.L3
-	mov	eax, DWORD PTR -4[rbp]
+	movl	-4(%rbp), %eax
 	leave
 	ret
 	.section .rdata,"dr"
@@ -50,121 +49,121 @@ calcTotal:
 	.globl	showSummary
 	.def	showSummary;	.scl	2;	.type	32;	.endef
 showSummary:
-	push	rbp
-	mov	rbp, rsp
-	sub	rsp, 48
-	mov	DWORD PTR 16[rbp], ecx
-	mov	DWORD PTR 24[rbp], edx
-	mov	QWORD PTR 32[rbp], r8
-	mov	QWORD PTR 40[rbp], r9
-	mov	rax, QWORD PTR 32[rbp]
-	mov	rcx, rax
+	pushq	%rbp
+	movq	%rsp, %rbp
+	subq	$48, %rsp
+	movl	%ecx, 16(%rbp)
+	movl	%edx, 24(%rbp)
+	movq	%r8, 32(%rbp)
+	movq	%r9, 40(%rbp)
+	movq	32(%rbp), %rax
+	movq	%rax, %rcx
 	call	calcTotal
-	mov	DWORD PTR -8[rbp], eax
-	mov	eax, DWORD PTR 16[rbp]
-	sub	eax, DWORD PTR -8[rbp]
-	mov	DWORD PTR -12[rbp], eax
-	mov	r8d, DWORD PTR -12[rbp]
-	mov	edx, DWORD PTR -8[rbp]
-	mov	eax, DWORD PTR 16[rbp]
-	lea	rcx, .LC0[rip]
-	mov	r9d, r8d
-	mov	r8d, edx
-	mov	edx, eax
+	movl	%eax, -8(%rbp)
+	movl	16(%rbp), %eax
+	subl	-8(%rbp), %eax
+	movl	%eax, -12(%rbp)
+	movl	-12(%rbp), %r8d
+	movl	-8(%rbp), %edx
+	movl	16(%rbp), %eax
+	leaq	.LC0(%rip), %rcx
+	movl	%r8d, %r9d
+	movl	%edx, %r8d
+	movl	%eax, %edx
 	call	__mingw_printf
-	mov	eax, DWORD PTR -8[rbp]
-	cmp	eax, DWORD PTR 16[rbp]
+	movl	-8(%rbp), %eax
+	cmpl	16(%rbp), %eax
 	jle	.L6
-	mov	eax, DWORD PTR -8[rbp]
-	sub	eax, DWORD PTR 16[rbp]
-	lea	rcx, .LC1[rip]
-	mov	edx, eax
+	movl	-8(%rbp), %eax
+	subl	16(%rbp), %eax
+	leaq	.LC1(%rip), %rcx
+	movl	%eax, %edx
 	call	__mingw_printf
 	jmp	.L7
 .L6:
-	lea	rax, .LC2[rip]
-	mov	rcx, rax
+	leaq	.LC2(%rip), %rax
+	movq	%rax, %rcx
 	call	puts
 .L7:
-	mov	eax, DWORD PTR -12[rbp]
-	cmp	eax, DWORD PTR 24[rbp]
+	movl	-12(%rbp), %eax
+	cmpl	24(%rbp), %eax
 	jl	.L8
-	mov	eax, DWORD PTR 24[rbp]
-	lea	rcx, .LC3[rip]
-	mov	edx, eax
+	movl	24(%rbp), %eax
+	leaq	.LC3(%rip), %rcx
+	movl	%eax, %edx
 	call	__mingw_printf
 	jmp	.L9
 .L8:
-	mov	eax, DWORD PTR 24[rbp]
-	sub	eax, DWORD PTR -12[rbp]
-	mov	edx, eax
-	mov	eax, DWORD PTR 24[rbp]
-	lea	rcx, .LC4[rip]
-	mov	r8d, edx
-	mov	edx, eax
+	movl	24(%rbp), %eax
+	subl	-12(%rbp), %eax
+	movl	%eax, %edx
+	movl	24(%rbp), %eax
+	leaq	.LC4(%rip), %rcx
+	movl	%edx, %r8d
+	movl	%eax, %edx
 	call	__mingw_printf
 .L9:
-	mov	DWORD PTR -4[rbp], 0
+	movl	$0, -4(%rbp)
 	jmp	.L10
 .L13:
-	mov	eax, DWORD PTR -4[rbp]
-	cdqe
-	lea	rdx, 0[0+rax*4]
-	mov	rax, QWORD PTR 32[rbp]
-	add	rax, rdx
-	mov	edx, DWORD PTR [rax]
-	mov	eax, DWORD PTR -4[rbp]
-	cdqe
-	lea	rcx, 0[0+rax*4]
-	mov	rax, QWORD PTR 40[rbp]
-	add	rax, rcx
-	mov	eax, DWORD PTR [rax]
-	cmp	edx, eax
+	movl	-4(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rdx
+	movq	32(%rbp), %rax
+	addq	%rdx, %rax
+	movl	(%rax), %edx
+	movl	-4(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rcx
+	movq	40(%rbp), %rax
+	addq	%rcx, %rax
+	movl	(%rax), %eax
+	cmpl	%eax, %edx
 	jle	.L11
-	mov	eax, DWORD PTR -4[rbp]
-	cdqe
-	lea	rdx, 0[0+rax*4]
-	mov	rax, QWORD PTR 40[rbp]
-	add	rax, rdx
-	mov	r8d, DWORD PTR [rax]
-	mov	eax, DWORD PTR -4[rbp]
-	cdqe
-	lea	rdx, 0[0+rax*4]
-	mov	rax, QWORD PTR 32[rbp]
-	add	rax, rdx
-	mov	ecx, DWORD PTR [rax]
-	mov	eax, DWORD PTR -4[rbp]
-	lea	edx, 1[rax]
-	lea	rax, .LC5[rip]
-	mov	r9d, r8d
-	mov	r8d, ecx
-	mov	rcx, rax
+	movl	-4(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rdx
+	movq	40(%rbp), %rax
+	addq	%rdx, %rax
+	movl	(%rax), %r8d
+	movl	-4(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rdx
+	movq	32(%rbp), %rax
+	addq	%rdx, %rax
+	movl	(%rax), %ecx
+	movl	-4(%rbp), %eax
+	leal	1(%rax), %edx
+	leaq	.LC5(%rip), %rax
+	movl	%r8d, %r9d
+	movl	%ecx, %r8d
+	movq	%rax, %rcx
 	call	__mingw_printf
 	jmp	.L12
 .L11:
-	mov	eax, DWORD PTR -4[rbp]
-	cdqe
-	lea	rdx, 0[0+rax*4]
-	mov	rax, QWORD PTR 40[rbp]
-	add	rax, rdx
-	mov	r8d, DWORD PTR [rax]
-	mov	eax, DWORD PTR -4[rbp]
-	cdqe
-	lea	rdx, 0[0+rax*4]
-	mov	rax, QWORD PTR 32[rbp]
-	add	rax, rdx
-	mov	ecx, DWORD PTR [rax]
-	mov	eax, DWORD PTR -4[rbp]
-	lea	edx, 1[rax]
-	lea	rax, .LC6[rip]
-	mov	r9d, r8d
-	mov	r8d, ecx
-	mov	rcx, rax
+	movl	-4(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rdx
+	movq	40(%rbp), %rax
+	addq	%rdx, %rax
+	movl	(%rax), %r8d
+	movl	-4(%rbp), %eax
+	cltq
+	leaq	0(,%rax,4), %rdx
+	movq	32(%rbp), %rax
+	addq	%rdx, %rax
+	movl	(%rax), %ecx
+	movl	-4(%rbp), %eax
+	leal	1(%rax), %edx
+	leaq	.LC6(%rip), %rax
+	movl	%r8d, %r9d
+	movl	%ecx, %r8d
+	movq	%rax, %rcx
 	call	__mingw_printf
 .L12:
-	add	DWORD PTR -4[rbp], 1
+	addl	$1, -4(%rbp)
 .L10:
-	cmp	DWORD PTR -4[rbp], 2
+	cmpl	$2, -4(%rbp)
 	jle	.L13
 	nop
 	nop
@@ -201,135 +200,135 @@ showSummary:
 	.globl	main
 	.def	main;	.scl	2;	.type	32;	.endef
 main:
-	push	rbp
-	mov	rbp, rsp
-	sub	rsp, 80
+	pushq	%rbp
+	movq	%rsp, %rbp
+	subq	$80, %rsp
 	call	__main
-	mov	DWORD PTR -8[rbp], 0
-	mov	DWORD PTR -12[rbp], 0
-	mov	DWORD PTR -16[rbp], 0
-	mov	DWORD PTR -28[rbp], 0
-	mov	DWORD PTR -24[rbp], 0
-	mov	DWORD PTR -20[rbp], 0
-	mov	DWORD PTR -40[rbp], 0
-	mov	DWORD PTR -36[rbp], 0
-	mov	DWORD PTR -32[rbp], 0
-	lea	rax, .LC7[rip]
-	mov	rcx, rax
+	movl	$0, -8(%rbp)
+	movl	$0, -12(%rbp)
+	movl	$0, -16(%rbp)
+	movl	$0, -28(%rbp)
+	movl	$0, -24(%rbp)
+	movl	$0, -20(%rbp)
+	movl	$0, -40(%rbp)
+	movl	$0, -36(%rbp)
+	movl	$0, -32(%rbp)
+	leaq	.LC7(%rip), %rax
+	movq	%rax, %rcx
 	call	__mingw_printf
-	lea	rax, -8[rbp]
-	lea	rcx, .LC8[rip]
-	mov	rdx, rax
+	leaq	-8(%rbp), %rax
+	leaq	.LC8(%rip), %rcx
+	movq	%rax, %rdx
 	call	__mingw_scanf
-	lea	rax, .LC9[rip]
-	mov	rcx, rax
+	leaq	.LC9(%rip), %rax
+	movq	%rax, %rcx
 	call	__mingw_printf
-	lea	rax, -12[rbp]
-	lea	rcx, .LC8[rip]
-	mov	rdx, rax
+	leaq	-12(%rbp), %rax
+	leaq	.LC8(%rip), %rcx
+	movq	%rax, %rdx
 	call	__mingw_scanf
-	lea	rax, .LC10[rip]
-	mov	rcx, rax
+	leaq	.LC10(%rip), %rax
+	movq	%rax, %rcx
 	call	puts
-	mov	DWORD PTR -4[rbp], 0
+	movl	$0, -4(%rbp)
 	jmp	.L15
 .L16:
-	mov	eax, DWORD PTR -4[rbp]
-	lea	edx, 1[rax]
-	lea	rax, .LC11[rip]
-	mov	rcx, rax
+	movl	-4(%rbp), %eax
+	leal	1(%rax), %edx
+	leaq	.LC11(%rip), %rax
+	movq	%rax, %rcx
 	call	__mingw_printf
-	lea	rax, -28[rbp]
-	mov	edx, DWORD PTR -4[rbp]
-	movsx	rdx, edx
-	sal	rdx, 2
-	add	rdx, rax
-	lea	rax, .LC8[rip]
-	mov	rcx, rax
+	leaq	-28(%rbp), %rax
+	movl	-4(%rbp), %edx
+	movslq	%edx, %rdx
+	salq	$2, %rdx
+	addq	%rax, %rdx
+	leaq	.LC8(%rip), %rax
+	movq	%rax, %rcx
 	call	__mingw_scanf
-	add	DWORD PTR -4[rbp], 1
+	addl	$1, -4(%rbp)
 .L15:
-	cmp	DWORD PTR -4[rbp], 2
+	cmpl	$2, -4(%rbp)
 	jle	.L16
 .L24:
-	lea	rax, .LC12[rip]
-	mov	rcx, rax
+	leaq	.LC12(%rip), %rax
+	movq	%rax, %rcx
 	call	__mingw_printf
-	lea	rax, -16[rbp]
-	lea	rcx, .LC8[rip]
-	mov	rdx, rax
+	leaq	-16(%rbp), %rax
+	leaq	.LC8(%rip), %rcx
+	movq	%rax, %rdx
 	call	__mingw_scanf
-	mov	eax, DWORD PTR -16[rbp]
-	cmp	eax, 3
+	movl	-16(%rbp), %eax
+	cmpl	$3, %eax
 	je	.L17
-	cmp	eax, 3
+	cmpl	$3, %eax
 	jg	.L18
-	cmp	eax, 1
+	cmpl	$1, %eax
 	je	.L19
-	cmp	eax, 2
+	cmpl	$2, %eax
 	je	.L20
 	jmp	.L18
 .L19:
-	mov	DWORD PTR -44[rbp], 0
-	mov	DWORD PTR -48[rbp], 0
-	lea	rax, .LC13[rip]
-	mov	rcx, rax
+	movl	$0, -44(%rbp)
+	movl	$0, -48(%rbp)
+	leaq	.LC13(%rip), %rax
+	movq	%rax, %rcx
 	call	__mingw_printf
-	lea	rdx, -48[rbp]
-	lea	rax, -44[rbp]
-	lea	rcx, .LC14[rip]
-	mov	r8, rdx
-	mov	rdx, rax
+	leaq	-48(%rbp), %rdx
+	leaq	-44(%rbp), %rax
+	leaq	.LC14(%rip), %rcx
+	movq	%rdx, %r8
+	movq	%rax, %rdx
 	call	__mingw_scanf
-	mov	eax, DWORD PTR -44[rbp]
-	test	eax, eax
+	movl	-44(%rbp), %eax
+	testl	%eax, %eax
 	jle	.L21
-	mov	eax, DWORD PTR -44[rbp]
-	cmp	eax, 3
+	movl	-44(%rbp), %eax
+	cmpl	$3, %eax
 	jg	.L21
-	mov	eax, DWORD PTR -48[rbp]
-	test	eax, eax
+	movl	-48(%rbp), %eax
+	testl	%eax, %eax
 	jle	.L21
-	mov	eax, DWORD PTR -44[rbp]
-	sub	eax, 1
-	cdqe
-	mov	edx, DWORD PTR -40[rbp+rax*4]
-	mov	eax, DWORD PTR -48[rbp]
-	mov	ecx, DWORD PTR -44[rbp]
-	sub	ecx, 1
-	add	edx, eax
-	movsx	rax, ecx
-	mov	DWORD PTR -40[rbp+rax*4], edx
+	movl	-44(%rbp), %eax
+	subl	$1, %eax
+	cltq
+	movl	-40(%rbp,%rax,4), %edx
+	movl	-48(%rbp), %eax
+	movl	-44(%rbp), %ecx
+	subl	$1, %ecx
+	addl	%eax, %edx
+	movslq	%ecx, %rax
+	movl	%edx, -40(%rbp,%rax,4)
 	jmp	.L23
 .L21:
-	lea	rax, .LC15[rip]
-	mov	rcx, rax
+	leaq	.LC15(%rip), %rax
+	movq	%rax, %rcx
 	call	puts
 	jmp	.L23
 .L20:
-	mov	edx, DWORD PTR -12[rbp]
-	mov	eax, DWORD PTR -8[rbp]
-	lea	r8, -28[rbp]
-	lea	rcx, -40[rbp]
-	mov	r9, r8
-	mov	r8, rcx
-	mov	ecx, eax
+	movl	-12(%rbp), %edx
+	movl	-8(%rbp), %eax
+	leaq	-28(%rbp), %r8
+	leaq	-40(%rbp), %rcx
+	movq	%r8, %r9
+	movq	%rcx, %r8
+	movl	%eax, %ecx
 	call	showSummary
 	jmp	.L23
 .L17:
-	lea	rax, .LC16[rip]
-	mov	rcx, rax
+	leaq	.LC16(%rip), %rax
+	movq	%rax, %rcx
 	call	puts
 	jmp	.L23
 .L18:
-	lea	rax, .LC17[rip]
-	mov	rcx, rax
+	leaq	.LC17(%rip), %rax
+	movq	%rax, %rcx
 	call	puts
 .L23:
-	mov	eax, DWORD PTR -16[rbp]
-	cmp	eax, 3
+	movl	-16(%rbp), %eax
+	cmpl	$3, %eax
 	jne	.L24
-	mov	eax, 0
+	movl	$0, %eax
 	leave
 	ret
 	.def	__main;	.scl	2;	.type	32;	.endef
