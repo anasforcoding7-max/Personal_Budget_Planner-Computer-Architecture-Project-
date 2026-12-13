@@ -1,141 +1,101 @@
-"""Build a compact, color-linked C and assembly handout for this project."""
+"""Generate a compact three-page C / x86-64 assembly mapping."""
 from pathlib import Path
-import re
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Rectangle
 
-SRC = Path('budget_planner.c').read_text(encoding='utf-8').splitlines()
-ASM = Path('budget_planner.s').read_text(encoding='utf-8').splitlines()
-OG = Path('main_Og.s').read_text(encoding='utf-8').splitlines()
-O2 = Path('main_O2.s').read_text(encoding='utf-8').splitlines()
-OUT = 'C_to_Assembly_Annotated.pdf'
-COLORS = ['#2468A2', '#168273', '#C17616', '#7952A3', '#B44848', '#4B7F3C']
-PALES = ['#E8F1F8', '#E6F3F0', '#FBF1E3', '#F0EBF7', '#F8EAEA', '#EDF3E8']
-INK, MUTED, NAVY = '#252D36', '#5C6670', '#243746'
-plt.rcParams.update({'font.family':'DejaVu Sans', 'pdf.fonttype':42})
+CFILE=Path('budget_planner.c').read_text(encoding='utf-8').splitlines()
+AFILE=Path('budget_planner.s').read_text(encoding='utf-8').splitlines()
+OUT='C_to_Assembly_Mapping.pdf'
+COLORS=['#2878A8','#23877B','#C1832E','#795AA5','#B75D53','#648B42','#386A92','#A45C86','#77813C','#58616B','#3D7B70','#9A7135','#5C6E9C']
+PALES=['#E7F0F6','#E6F2EF','#F7F0E5','#EEEAF4','#F6ECEA','#EDF2E8','#E8EFF3','#F3EAF0','#F1F2E6','#ECEEF0','#E7F1EF','#F4EEE3','#EAEDF4']
+INK='#202A32'; MUTED='#58636C'; NAVY='#263C4C'
+plt.rcParams.update({'font.family':'DejaVu Sans','pdf.fonttype':42})
 
-def proc_lines(lines, name):
-    a = lines.index(name + ':')
-    # Optimized GCC may place cold blocks after a return, so prefer its function
-    # boundary marker. The project's Intel listing has no such marker.
-    b = next((i for i in range(a+1,len(lines)) if lines[i].strip()=='.seh_endproc'), None)
-    if b is None:
-        b = next((i for i in range(a+1,len(lines)) if lines[i].strip() in ('ret','retq')), len(lines)-1)
-    return lines[a:b+1]
+def function_asm(name):
+    start=AFILE.index(name+':')
+    end=next(i for i in range(start+1,len(AFILE)) if AFILE[i].strip() in ('ret','retq'))
+    return [s.rstrip().expandtabs(4) for s in AFILE[start:end+1]]
 
-def source_lines(start,end): return [(i,SRC[i-1]) for i in range(start,end+1)]
-def source_groups(start,end,ranges):
-    return {i: k for i in range(start,end+1) for k,(a,b) in enumerate(ranges) if a<=i<=b}
-def indices_by(lines, tests):
-    return {i:k for k,needles in enumerate(tests) for i,line in enumerate(lines) if any(n in line for n in needles)}
+def c_function(first,last):
+    # Preserve all executable C statements, line numbers, and braces; doc comments and blank lines add no code.
+    rows=[]; comment=False
+    for n in range(first,last+1):
+        raw=CFILE[n-1]
+        if '/*' in raw: comment=True
+        if not comment and raw.strip() and not raw.lstrip().startswith('//'):
+            rows.append((n,raw.rstrip()))
+        if '*/' in raw: comment=False
+    return rows
 
-def draw_code(ax, x,y,w,h,title, lines, groups, source=False, fontsize=None):
-    ax.add_patch(Rectangle((x,y),w,h,facecolor='white',edgecolor='#BBC5CD',lw=.8))
-    ax.text(x+.012,y+h-.019,title,fontsize=8.3,color=NAVY,weight='bold',va='top')
-    top=y+h-.045
-    step=(h-.057)/max(1,len(lines))
-    if fontsize is None: fontsize=min(7.25, max(5.0,step*72*.83))
-    charw=fontsize*.61/72
-    for j,item in enumerate(lines):
-        if source:
-            lineno,text=item; prefix=f'{lineno:03}  '; idx=lineno
-        else:
-            text=item.strip('\r').expandtabs(4); prefix=''; idx=j
-        yy=top-(j+1)*step
-        g=groups.get(idx)
-        if g is not None:
-            color=COLORS[g%len(COLORS)]; fill=PALES[g%len(PALES)]
-            ax.add_patch(Rectangle((x+.006,yy-step*.08),w-.012,step*.92,facecolor=fill,edgecolor=color,lw=.65))
-            ax.text(x+.009,yy-step*.02,chr(65+g),fontsize=5.7,color=color,weight='bold',va='top')
-        else: color=INK
-        ax.text(x+.033 if g is not None else x+.010,yy,prefix+text,
-                fontsize=fontsize,family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
-
-def page(pdf,title,subtitle,srcspan,asm_title,asm,cranges=(),agrps=None,srcfontsize=None,asmfontsize=None):
-    fig=plt.figure(figsize=(13.333,7.5),facecolor='#F5F6F7'); ax=fig.add_axes([0,0,1,1]); ax.set(xlim=(0,1),ylim=(0,1)); ax.axis('off')
-    ax.add_patch(Rectangle((0,.93),1,.07,color=NAVY))
-    ax.text(.04,.965,'PERSONAL BUDGET PLANNER   /   C ↔ x86-64',color='white',fontsize=10,weight='bold',va='center')
-    ax.text(.04,.885,title,color=NAVY,fontsize=19,weight='bold',va='center')
-    ax.text(.04,.842,subtitle,color=MUTED,fontsize=9.2,va='center')
-    ax.text(.04,.795,'C source',fontsize=9,color=NAVY,weight='bold')
-    ax.text(.51,.795,asm_title,fontsize=9,color=NAVY,weight='bold')
-    draw_code(ax,.04,.105,.445,.675,'budget_planner.c',source_lines(*srcspan),source_groups(*srcspan,cranges),True,srcfontsize)
-    draw_code(ax,.51,.105,.45,.675,asm_title,asm,agrps or {},False,asmfontsize)
-    ax.text(.04,.061,'Same letter and color = one C idea carried out by one or more assembly instructions.',fontsize=8.2,color=INK)
-    ax.text(.96,.032,'Assembly may split one C statement across several instructions.',fontsize=7.2,color=MUTED,ha='right')
-    pdf.savefig(fig); plt.close(fig)
-
-def hgroups(lines, specs):
-    out={}
-    for g, tests in enumerate(specs):
+def find_group(lines, group_tests):
+    result={}
+    for g, tests in enumerate(group_tests):
         for i,line in enumerate(lines):
-            if any(t in line for t in tests): out[i]=g
-    return out
+            if any(t in line for t in tests): result[i]=g
+    return result
 
-def index_spans(lines, spans):
-    return {i:g for g,ranges in enumerate(spans) for a,b in ranges for i in range(a,min(b+1,len(lines)))}
+def spans_group(lines, spans):
+    return {i:g for g, intervals in enumerate(spans) for a,b in intervals for i in range(a,min(b+1,len(lines)))}
 
-def add_bonus(pdf):
-    chosen=[(i,SRC[i-1]) for i in range(32,58)]
-    fig=plt.figure(figsize=(13.333,7.5),facecolor='#F5F6F7'); ax=fig.add_axes([0,0,1,1]); ax.set(xlim=(0,1),ylim=(0,1)); ax.axis('off')
-    ax.add_patch(Rectangle((0,.93),1,.07,color=NAVY)); ax.text(.04,.965,'BONUS   /   EFFECT OF OPTIMIZATION',color='white',fontsize=10,weight='bold',va='center')
-    ax.text(.04,.885,'Chosen function: showSummary',color=NAVY,fontsize=19,weight='bold',va='center')
-    ax.text(.04,.842,'Same C logic, two compiler settings. The highlighted regions show two different changes.',color=MUTED,fontsize=9.2)
-    draw_code(ax,.04,.14,.49,.64,'C function (complete)',chosen,{33:0,50:1},True,7.1)
-    ax.add_patch(Rectangle((.56,.52),.39,.25,facecolor='#E8F1F8',edgecolor=COLORS[0],lw=1))
-    ax.text(.58,.735,'A   Helper call removed at -O2',color=COLORS[0],weight='bold',fontsize=10)
-    ax.text(.58,.69,'-Og calls calcTotal and uses its return value. -O2 inserts the three loads and additions directly. The helper is tiny and always sums three items, so the call and loop overhead can be avoided.',fontsize=8.5,wrap=True,va='top')
-    ax.text(.58,.56,'C link:  int total = calcTotal(expenses);',fontsize=8,family='DejaVu Sans Mono',va='bottom')
-    ax.add_patch(Rectangle((.56,.19),.39,.26,facecolor='#E6F3F0',edgecolor=COLORS[1],lw=1))
-    ax.text(.58,.415,'B   Category loop index reworked',color=COLORS[1],weight='bold',fontsize=10)
-    ax.text(.58,.37,'-Og counts 0 to 2 and sign-extends each index. -O2 uses a 64-bit counter from 1 to 3 with a shifted array address. This avoids repeating the index conversion.',fontsize=8.5,wrap=True,va='top')
-    ax.text(.58,.225,'C link:  for (int i = 0; i < 3; i++)',fontsize=8,family='DejaVu Sans Mono',va='bottom')
-    ax.text(.04,.075,'Whole program compiled as requested: gcc -Og -S budget_planner.c -o main_Og.s   |   gcc -O2 -S budget_planner.c -o main_O2.s',fontsize=7.6,color=MUTED)
+def paint(pdf,title,subtitle,crows,arows,cgroups,agroups):
+    fig=plt.figure(figsize=(13.333,7.5),facecolor='white')
+    ax=fig.add_axes([0,0,1,1]); ax.set(xlim=(0,1),ylim=(0,1)); ax.axis('off')
+    ax.text(.035,.963,title,fontsize=17,weight='bold',color=NAVY,va='center')
+    ax.text(.035,.923,subtitle,fontsize=8.7,color=MUTED,va='center')
+    ax.plot([.035,.965],[.89,.89],color='#B9C4CB',lw=.8)
+    ax.text(.04,.865,'C SOURCE',fontsize=8,color=NAVY,weight='bold')
+    ax.text(.365,.865,'x86-64 ASSEMBLY  |  budget_planner.s',fontsize=8,color=NAVY,weight='bold')
+    # Left C listing, compact and in source order.
+    cx,cy,cw,ch=.04,.08,.30,.765
+    ax.add_patch(Rectangle((cx,cy),cw,ch,fill=False,edgecolor='#B9C4CB',lw=.65))
+    cstep=(ch-.018)/max(1,len(crows)); cfont=min(7.6,max(5.2,cstep*540*.68))
+    for j,(lineno,text) in enumerate(crows):
+        y=cy+ch-.012-(j+1)*cstep; g=cgroups.get(lineno)
+        if g is not None:
+            col=COLORS[g%len(COLORS)]; fill=PALES[g%len(PALES)]
+            ax.add_patch(Rectangle((cx+.004,y-cstep*.07),cw-.008,cstep*.88,facecolor=fill,edgecolor=col,lw=.65))
+            ax.text(cx+.009,y,chr(65+g),fontsize=5.7,color=col,weight='bold',va='top')
+        ax.text(cx+(.026 if g is not None else .009),y,f'{lineno:03} {text}',fontsize=cfont,
+                family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
+    # Assembly uses two narrow columns when needed; chronological order continues at column 2.
+    axw=.61; axx=.365; ay=.08; ah=.765
+    two=len(arows)>62; cols=[arows[:(len(arows)+1)//2],arows[(len(arows)+1)//2:]] if two else [arows]
+    colw=(axw-.012)/len(cols)
+    for ci,lines in enumerate(cols):
+        x=axx+ci*(colw+.012); step=(ah-.018)/max(1,len(lines)); font=min(7.5,max(5.0,step*540*.65))
+        for j,text in enumerate(lines):
+            idx=j+(len(cols[0]) if ci==1 else 0); y=ay+ah-.012-(j+1)*step; g=agroups.get(idx)
+            if g is not None:
+                col=COLORS[g%len(COLORS)]; fill=PALES[g%len(PALES)]
+                ax.add_patch(Rectangle((x+.003,y-step*.07),colw-.006,step*.88,facecolor=fill,edgecolor=col,lw=.58))
+                ax.text(x+.006,y,chr(65+g),fontsize=5.2,color=col,weight='bold',va='top')
+            ax.text(x+(.020 if g is not None else .006),y,text,fontsize=font,family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
+    ax.text(.04,.038,'Matching letters and colors connect a C idea to its assembly work. A C statement can map to several instructions.',fontsize=7.7,color=MUTED)
     pdf.savefig(fig); plt.close(fig)
-    a=proc_lines(OG,'showSummary'); b=proc_lines(O2,'showSummary')
-    # Comparison pages retain the entire function, split at the category loop for legibility.
-    def loop_start(lines, token): return next(i for i,l in enumerate(lines) if token in l)
-    ai=loop_start(a,'movl\t$0, %ebx'); bi=loop_start(b,'movl\t$1, %ebx')
-    parts=[(a[:ai],b[:bi],'Difference A: the helper call and direct sum',
-            [['call\tcalcTotal','movl\t%eax, %ebx'],[]]),
-           (a[ai:],b[bi:],'Difference B: category-loop counter and indexing',
-            [['movslq\t%ebx, %rax','cmpl\t$2, %ebx','jg\t.L13'],['movl\t$1, %ebx','addq\t$1, %rbx','cmpq\t$4, %rbx']])]
-    for (left,right,title,terms),num in zip(parts,(1,2)):
-        # Wide landscape two-column assembly, keeping all lines in this portion visible.
-        fig=plt.figure(figsize=(13.333,7.5),facecolor='#F5F6F7'); ax=fig.add_axes([0,0,1,1]); ax.set(xlim=(0,1),ylim=(0,1)); ax.axis('off')
-        ax.add_patch(Rectangle((0,.93),1,.07,color=NAVY)); ax.text(.04,.965,'BONUS   /   ASSEMBLY COMPARISON',color='white',fontsize=10,weight='bold',va='center')
-        ax.text(.04,.88,title,color=NAVY,fontsize=17,weight='bold',va='center')
-        ax.text(.04,.835,'The comparison is grouped by behavior; it is not a line-by-line translation.',color=MUTED,fontsize=9)
-        if num==1:
-            lterms=['call\tcalcTotal','movl\t%eax, %ebx']; rterms=['movl\t4(%r8), %ebx','addl\t(%r8), %ebx','addl\t8(%r8), %ebx']
-            lg={i:0 for i,l in enumerate(left) if any(t in l for t in lterms)}; rg={i:0 for i,l in enumerate(right) if any(t in l for t in rterms)}
-            note='Blue: -Og call/return path. Blue in -O2: direct three-value sum replacing the call.'
-        else:
-            lterms=['movl\t$0, %ebx','movslq\t%ebx, %rax','cmpl\t$2, %ebx','jg\t.L13','addl\t$1, %ebx']
-            rterms=['movl\t$1, %ebx','movl\t-4(%rsi,%rbx,4)','movl\t-4(%rdi,%rbx,4)','addq\t$1, %rbx','cmpq\t$4, %rbx','jne\t.L7']
-            lg={i:1 for i,l in enumerate(left) if any(t in l for t in lterms)}; rg={i:1 for i,l in enumerate(right) if any(t in l for t in rterms)}
-            note='Green: -Og counts 0 to 2 and converts the index. -O2 counts 1 to 3 and uses a 64-bit index.'
-        draw_code(ax,.04,.12,.445,.68,'-Og  |  main_Og.s  |  showSummary',left,lg,fontsize=min(7.3,max(4.6,.62*72/(max(1,len(left))*.88))))
-        draw_code(ax,.51,.12,.445,.68,'-O2  |  main_O2.s  |  showSummary',right,rg,fontsize=min(7.3,max(4.6,.62*72/(max(1,len(right))*.88))))
-        ax.text(.04,.075,note,fontsize=8,color=INK); pdf.savefig(fig); plt.close(fig)
 
+calc=function_asm('calcTotal'); show=function_asm('showSummary'); main=function_asm('main')
 with PdfPages(OUT) as pdf:
-    calc=proc_lines(ASM,'calcTotal')
-    page(pdf,'1. Add up the three expenses','calcTotal: the loop reads one array value at a time, adds it to a running total, then returns that total.',(1,17),'budget_planner.s  |  calcTotal',calc,[(12,12),(13,13),(14,14),(16,16)],hgroups(calc,[['mov\tDWORD PTR -4[rbp], 0'],['mov\tDWORD PTR -8[rbp], 0','.L2:','cmp\tDWORD PTR -8[rbp], 2','jle\t.L3','jmp\t.L2','add\tDWORD PTR -8[rbp], 1'],['cdqe','lea\trdx','mov\teax, DWORD PTR [rax]','add\tDWORD PTR -4[rbp], eax'],['mov\teax, DWORD PTR -4[rbp]','ret']]))
-    show=proc_lines(ASM,'showSummary')
-    # Split around the two independent checks so both C and assembly remain readable.
-    s1=show[:next(i for i,l in enumerate(show) if l.strip()=='.L7:')+1]
-    s2=show[next(i for i,l in enumerate(show) if l.strip()=='.L7:')+1:next(i for i,l in enumerate(show) if l.strip()=='.L9:')+1]
-    s3=show[next(i for i,l in enumerate(show) if l.strip()=='.L9:')+1:]
-    page(pdf,'2. Calculate the summary and check income','showSummary: call the total function, subtract to find the balance, then choose an income status message.',(20,42),'budget_planner.s  |  showSummary, part 1',s1,[(32,33),(34,34),(36,36),(38,42)],hgroups(s1,[['call\tcalcTotal','mov\tDWORD PTR -8[rbp], eax'],['sub\teax, DWORD PTR -8[rbp]','mov\tDWORD PTR -12[rbp], eax'],['.LC0','call\t__mingw_printf'],['cmp\teax, DWORD PTR 16[rbp]','jle\t.L6','jmp\t.L7','.LC1','.LC2']]))
-    page(pdf,'3. Check the savings goal','The second if-else compares the calculated balance with the goal and prints one of two messages.',(43,48),'budget_planner.s  |  showSummary, part 2',s2,[(44,48)],hgroups(s2,[['cmp\teax, DWORD PTR 24[rbp]','jl\t.L8','jmp\t.L9','.LC3','.LC4']]))
-    page(pdf,'4. Check each category limit','The loop reads expenses[i] and limits[i]. The comparison selects OVER or OK, then advances to the next category.',(49,58),'budget_planner.s  |  showSummary, part 3',s3,[(50,50),(51,51),(52,52),(54,54)],hgroups(s3,[['mov\tDWORD PTR -4[rbp], 0','add\tDWORD PTR -4[rbp], 1','cmp\tDWORD PTR -4[rbp], 2','jle\t.L13','jmp\t.L13'],['lea\trdx','lea\trcx','mov\tedx, DWORD PTR [rax]','mov\teax, DWORD PTR [rax]','cmp\tedx, eax','jle\t.L11'],['.LC5','call\t__mingw_printf'],['.LC6','call\t__mingw_printf']]))
-    main=proc_lines(ASM,'main'); m1=main[:next(i for i,l in enumerate(main) if l.strip()=='.L24:')]
-    k=next(i for i,l in enumerate(main) if l.strip()=='.L24:'); k2=next(i for i,l in enumerate(main) if l.strip()=='.L20:'); m2=main[k:k2]
-    k3=k2; m3=main[k3:]
-    page(pdf,'5. Set up the planner and read the limits','main starts with local values, asks for income and goal, then loops through the three category limits.',(59,84),'budget_planner.s  |  main, setup',m1,[(68,68),(69,71),(73,74),(76,77),(79,80),(81,83)],index_spans(m1,[[(0,13)],[(14,20)],[(21,27)],[(28,33),(47,50)],[(34,46)]]))
-    page(pdf,'6. Show the menu and validate an expense','The switch routes each choice. For choice 1, three checks implement the C && condition before the array is updated.',(85,100),'budget_planner.s  |  main, menu and add-expense',m2,[(85,89),(90,93),(94,94),(95,95),(96,98)],index_spans(m2,[[(0,17)],[(18,29)],[(30,38)],[(39,49)],[(50,54)]]))
-    page(pdf,'7. Summary, exit, and repeat','The remaining switch cases call showSummary or print a message. At the bottom, choice != 3 sends execution back to the menu.',(101,113),'budget_planner.s  |  main, remaining cases',m3,[(102,104),(105,107),(108,109),(112,112),(113,113)],hgroups(m3,[['.L20:','call\tshowSummary'],['.L17:','Goodbye','call\tputs'],['.L18:','Invalid choice','call\tputs'],['.L23:','cmp\teax, 3','jne\t.L24'],['mov\teax, 0','ret']]))
-    add_bonus(pdf)
+    # calcTotal: A setup, B loop control, C indexed read and add, D return.
+    paint(pdf,'C and assembly mapping  |  calcTotal','Add each of the three expenses to a running total.',
+          [(1,'#include <stdio.h>')]+c_function(11,17),calc,
+          {11:0,12:0,13:1,14:2,16:3},
+          spans_group(calc,[[(0,5)],[(6,8),(16,19)],[(9,15)],[(20,22)]]))
+    # showSummary: each branch and loop is paired by letter with its assembly block.
+    paint(pdf,'C and assembly mapping  |  showSummary','Compute the summary, choose messages, and check each category.',
+          c_function(32,57),show,
+          {32:0,33:0,34:1,36:2,38:3,39:3,40:3,41:3,44:4,45:4,46:4,47:4,50:5,51:6,52:7,54:8},
+          spans_group(show,[[(0,11)],[(12,14)],[(15,22)],[(23,36)],[(37,54)],
+                            [(55,57),(112,120)],[(58,71)],[(72,91)],[(92,111)]]))
+    # main: setup/input, limits loop, menu/switch, validation/update, summary/exit/return.
+    main_c=c_function(68,113)
+    main_cgroups={68:0,69:0,70:0,71:0,73:1,74:1,76:1,77:1,79:2,80:2,81:2,82:2,83:2,
+                  85:3,86:3,87:3,88:3,89:4,90:5,91:5,92:5,93:5,94:6,95:7,96:8,97:8,99:7,
+                  102:9,103:9,104:9,105:10,106:10,107:10,108:11,109:11,112:3,113:12}
+    # Each range is one C action; the same group is boxed in the assembly listing.
+    main_agroups=spans_group(main,[[(0,13)],[(14,27)],[(28,50)],[(51,58),(125,128)],
+                                  [(59,68)],[(69,80)],[(81,89)],[(90,100)],
+                                  [(101,105)],[(106,115)],[(116,120)],[(121,124)],[(129,131)]])
+    paint(pdf,'C and assembly mapping  |  main','Read the budget inputs, run the menu, update expenses, or display the summary.',
+          main_c,main,main_cgroups,main_agroups)
 print(OUT)
