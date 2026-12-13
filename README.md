@@ -4,7 +4,7 @@ Computer Architecture project: a C budget planner with x86-64 assembly in AT&T s
 
 ## Files
 
-- [C-to-assembly mapping PDF](C_to_Assembly_Mapping_ATT.pdf) — three pages with matching, unfilled colored rectangles around related C and AT&T assembly blocks.
+- [Explained C-to-assembly mapping](C_to_Assembly_Mapping_Explained.pdf) — three function mappings, a plain-language color key, and a variable/register map.
 - [C source](budget_planner.c) — `calcTotal`, `showSummary`, and `main`.
 - [Base assembly](budget_planner.s) — generated with `gcc -S -O0 -fno-asynchronous-unwind-tables budget_planner.c -o budget_planner.s`.
 - [Optimization build at -Og](main_Og.s) — whole program compiled with `gcc -Og -S budget_planner.c -o main_Og.s`.
