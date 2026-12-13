@@ -2,11 +2,11 @@
 from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.patches import Ellipse
+from matplotlib.patches import Rectangle
 
 CFILE=Path('budget_planner.c').read_text(encoding='utf-8').splitlines()
 AFILE=Path('budget_planner.s').read_text(encoding='utf-8').splitlines()
-OUT='C_to_Assembly_Mapping_Circles.pdf'
+OUT='C_to_Assembly_Mapping_Rectangles.pdf'
 COLORS=['#2878A8','#23877B','#C1832E','#795AA5','#B75D53','#648B42','#386A92','#A45C86','#77813C','#58616B','#3D7B70','#9A7135','#5C6E9C']
 INK='#202A32'; MUTED='#58636C'; NAVY='#263C4C'
 plt.rcParams.update({'font.family':'DejaVu Sans','pdf.fonttype':42})
@@ -52,13 +52,21 @@ def paint(pdf,title,subtitle,crows,arows,cgroups,agroups):
     ctop=cy+ch-.012
     for j,(lineno,text) in enumerate(crows):
         y=ctop-(j+1)*cstep; g=cgroups.get(lineno)
-        if g is not None:
-            col=COLORS[g%len(COLORS)]
-            cy0=y-cstep*.43
-            ax.add_patch(Ellipse((cx+.014,cy0),width=.018*7.5/13.333,height=.018,facecolor='white',edgecolor=col,lw=1.0))
-            ax.text(cx+.014,cy0,chr(65+g),fontsize=4.4,color=col,weight='bold',ha='center',va='center')
-        ax.text(cx+(.029 if g is not None else .009),y,f'{lineno:03} {text}',fontsize=cfont,
+        ax.text(cx+.009,y,f'{lineno:03} {text}',fontsize=cfont,
                 family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
+    # Outline contiguous C rows as a single mapped block; keep the code unfilled.
+    runs=[]
+    for j,(lineno,text) in enumerate(crows):
+        g=cgroups.get(lineno)
+        if g is None: continue
+        if runs and runs[-1][2]==g and runs[-1][1]==j-1:
+            runs[-1]=(runs[-1][0],j,g,max(runs[-1][3],len(f'{lineno:03} {text}')))
+        else: runs.append((j,j,g,len(f'{lineno:03} {text}')))
+    for first,last,g,nchars in runs:
+        top=ctop-(first+1)*cstep+cstep*.10
+        bottom=ctop-(last+1)*cstep-cstep*.84
+        width=min(cw-.006,.012+nchars*cfont*.61/960)
+        ax.add_patch(Rectangle((cx+.004,bottom),width,top-bottom,fill=False,edgecolor=COLORS[g%len(COLORS)],lw=.7))
     # Assembly uses two narrow columns when needed; chronological order continues at column 2.
     axw=.565; axx=.40; ay=.08; ah=.765
     two=len(arows)>62; cols=[arows[:(len(arows)+1)//2],arows[(len(arows)+1)//2:]] if two else [arows]
@@ -67,11 +75,22 @@ def paint(pdf,title,subtitle,crows,arows,cgroups,agroups):
         x=axx+ci*(colw+.012); font=min(7.0,max(5.0,(ah*540/max(1,len(lines)))/1.18)); step=font*1.15/540
         for j,text in enumerate(lines):
             idx=j+(len(cols[0]) if ci==1 else 0); y=ay+ah-.012-(j+1)*step; g=agroups.get(idx)
-            if g is not None:
-                col=COLORS[g%len(COLORS)]; cy0=y-step*.43
-                ax.add_patch(Ellipse((x+.012,cy0),width=.015*7.5/13.333,height=.015,facecolor='white',edgecolor=col,lw=.9))
-                ax.text(x+.012,cy0,chr(65+g),fontsize=4.0,color=col,weight='bold',ha='center',va='center')
-            ax.text(x+(.025 if g is not None else .005),y,text,fontsize=font,family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
+            ax.text(x+.005,y,text,fontsize=font,family='DejaVu Sans Mono',color=INK,va='top',clip_on=True)
+        # Outline adjacent assembly instructions with the corresponding color.
+        runs=[]
+        offset=len(cols[0]) if ci==1 else 0
+        for j,text in enumerate(lines):
+            g=agroups.get(j+offset)
+            if g is None: continue
+            if runs and runs[-1][2]==g and runs[-1][1]==j-1:
+                runs[-1]=(runs[-1][0],j,g,max(runs[-1][3],len(text)))
+            else: runs.append((j,j,g,len(text)))
+        top0=ay+ah-.012
+        for first,last,g,nchars in runs:
+            top=top0-(first+1)*step+step*.10
+            bottom=top0-(last+1)*step-step*.84
+            width=min(colw-.004,.008+nchars*font*.61/960)
+            ax.add_patch(Rectangle((x+.003,bottom),width,top-bottom,fill=False,edgecolor=COLORS[g%len(COLORS)],lw=.65))
     ax.text(.04,.038,'Matching letters and colors connect a C idea to its assembly work. A C statement can map to several instructions.',fontsize=7.7,color=MUTED)
     pdf.savefig(fig); plt.close(fig)
 
