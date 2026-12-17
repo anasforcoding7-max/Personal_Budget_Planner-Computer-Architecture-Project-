@@ -5,8 +5,10 @@ pGoal:  .string "Savings goal (future expenses): "
 pSet:   .string "Set limits (1=Rent, 2=Groceries, 3=Entertainment):"
 pLim:   .string "  Category %d limit: "
 pMenu:  .string "\n1. Add Expense  2. Summary  3. Exit\nChoice: "
-pAdd:   .string "Category (1-3) and amount: "
+pCat:   .string "Category (1-3): "
+pAmt:   .string "Amount: "
 fNum:   .string "%d"
+fSkip:  .string "%*s"
 fHead:  .string "\nIncome: %d | Expenses: %d | Balance: %d\n"
 fWarn:  .string "WARNING: Expenses exceed income by %d!\n"
 fIn:    .string "Status: Within income.\n"
@@ -36,13 +38,57 @@ choice:   .zero 4
 say:    xorl    %eax, %eax
         jmp     printf
 
-# ask(fmt, n, ptr) : printf(fmt, n), then scanf("%d", ptr)
-ask:    pushq   %rdx            # save ptr, align stack
+# ask(fmt, n, ptr): print and retry until an integer is read
+ask:    pushq   %rbx
+        pushq   %r12
+        pushq   %r13            # preserve prompt, value, and destination
+        movq    %rdi, %rbx
+        movl    %esi, %r12d
+        movq    %rdx, %r13
+.Lask_prompt:
+        movq    %rbx, %rdi
+        movl    %r12d, %esi
         call    say
-        popq    %rsi            # ptr is now 2nd argument
-getint: movl    $fNum, %edi
+        movl    $fNum, %edi
+        movq    %r13, %rsi
         xorl    %eax, %eax
-        jmp     scanf
+        call    scanf
+        cmpl    $1, %eax
+        je      .Lask_done
+        testl   %eax, %eax
+        js      .Lask_eof       # scanf returned EOF
+        movl    $eIn, %edi
+        call    puts
+        movl    $fSkip, %edi    # discard the nonnumeric token
+        xorl    %eax, %eax
+        call    scanf
+        jmp     .Lask_prompt
+.Lask_eof:
+        movl    $sBye, %edi
+        call    puts
+        xorl    %edi, %edi
+        call    exit
+.Lask_done:
+        popq    %r13
+        popq    %r12
+        popq    %rbx
+        ret
+
+# print_category(i): print one category's expense and limit
+print_category:
+        movl    %edi, %eax              # index
+        movl    expenses(,%rax,4), %ecx
+        movl    limits(,%rax,4), %r8d
+        movl    $sOk, %edx
+        movl    $sOver, %eax
+        cmpl    %r8d, %ecx
+        cmovg   %eax, %edx              # if expenses[i] > limits[i]
+        leal    1(%rdi), %esi
+        movl    $fRow, %edi
+        subq    $8, %rsp                # align stack before calling say
+        call    say
+        addq    $8, %rsp
+        ret
 
 summary:
         pushq   %rbx
@@ -72,15 +118,8 @@ summary:
         call    say
 
         xorl    %ebx, %ebx              # i = 0
-.Lrow:  movl    expenses(,%rbx,4), %ecx
-        movl    limits(,%rbx,4), %r8d
-        movl    $sOk, %edx
-        movl    $sOver, %eax
-        cmpl    %r8d, %ecx
-        cmovg   %eax, %edx              # if expenses[i] > limits[i]
-        leal    1(%rbx), %esi
-        movl    $fRow, %edi
-        call    say
+.Lrow:  movl    %ebx, %edi              # print_category(i)
+        call    print_category
         incl    %ebx
         cmpl    $3, %ebx
         jl      .Lrow
@@ -123,11 +162,12 @@ main:
         jmp     .Lmenu
 
 .Ladd:  movq    $0, cat                 # case 1: cat = amt = 0
-        movl    $pAdd, %edi
+        movl    $pCat, %edi
         movl    $cat, %edx
         call    ask
-        movl    $amt, %esi
-        call    getint
+        movl    $pAmt, %edi
+        movl    $amt, %edx
+        call    ask
         movl    cat, %eax
         decl    %eax
         cmpl    $2, %eax

@@ -1,10 +1,28 @@
 #include <stdio.h>
+#include <stdlib.h>
 
 int limits[3], expenses[3], income, goal, choice, cat, amt;
 
 void ask(const char *msg, int n, int *p) {
-    printf(msg, n);
-    scanf("%d", p);
+    int result;
+    do {
+        printf(msg, n);
+        result = scanf("%d", p);
+        if (result == EOF) {
+            puts("Goodbye!");
+            exit(0);
+        }
+        if (result != 1) {
+            puts("Invalid input.");
+            scanf("%*s");
+        }
+    } while (result != 1);
+}
+
+void print_category(int i) {
+    printf("Category %d: %s (%d / %d)\n", i + 1,
+           expenses[i] > limits[i] ? "OVER budget" : "OK",
+           expenses[i], limits[i]);
 }
 
 void summary(void) {
@@ -17,9 +35,7 @@ void summary(void) {
                       : "Savings Goal (%d): Met for future family expenses!\n",
            goal, goal - bal);
     for (int i = 0; i < 3; i++)
-        printf("Category %d: %s (%d / %d)\n", i + 1,
-               expenses[i] > limits[i] ? "OVER budget" : "OK",
-               expenses[i], limits[i]);
+        print_category(i);
 }
 
 int main(void) {
@@ -34,8 +50,8 @@ int main(void) {
         switch (choice) {
             case 1:
                 cat = amt = 0;
-                ask("Category (1-3) and amount: ", 0, &cat);
-                scanf("%d", &amt);
+                ask("Category (1-3): ", 0, &cat);
+                ask("Amount: ", 0, &amt);
                 if (cat >= 1 && cat <= 3 && amt > 0)
                     expenses[cat - 1] += amt;
                 else
